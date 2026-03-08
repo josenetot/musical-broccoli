@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Nosso Wrapped</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --bg-dark: #0a0a0a;
+      --spotify-black: #121212;
+      --spotify-gray: #282828;
+      --green: #1DB954;
+      --green-light: #39ff88;
+      --pink: #ff4fd8;
+      --text-main: #ffffff;
+      --text-muted: #b3b3b3;
+      --glass-bg: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.1);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Tela de Boas-vindas (Para contornar o bloqueio de áudio do navegador) */
+    #welcome-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #0f0f0f, #1a0010);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      transition: opacity 0.5s ease;
+    }
+    .play-btn {
+      background: linear-gradient(45deg, var(--green), var(--pink));
+      border: none;
+      border-radius: 50px;
+      padding: 18px 40px;
+      color: white;
+      font-size: 1.2rem;
+      font-weight: 700;
+      font-family: 'Montserrat', sans-serif;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(255, 79, 216, 0.3);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 79, 216, 0.4); }
+      70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(255, 79, 216, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 79, 216, 0); }
+    }
+
+    /* Container Principal Mobile-First */
+    .app-container {
+      width: 100%;
+      max-width: 414px; /* Tamanho de um iPhone Max */
+      height: 100vh;
+      max-height: 896px;
+      position: relative;
+      background: var(--spotify-black);
+      overflow: hidden;
+      box-shadow: 0 0 50px rgba(0,0,0,0.5);
+    }
+
+    @media (min-width: 415px) {
+      .app-container {
+        height: 90vh;
+        border-radius: 30px;
+        border: 4px solid #333;
+      }
+    }
+
+    /* Barras de Progresso dos Stories */
+    .stories-progress {
+      position: absolute;
+      top: 15px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      gap: 5px;
+      z-index: 100;
+    }
+    .progress-bar {
+      flex: 1;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: white;
+      transition: width 0.1s linear;
+    }
+    .progress-bar.completed .progress-fill { width: 100%; }
+
+    /* Áreas de Toque para avançar/voltar */
+    .tap-zone {
+      position: absolute;
+      top: 40px;
+      bottom: 0;
+      z-index: 50;
+    }
+    .tap-left { left: 0; width: 35%; }
+    .tap-right { right: 0; width: 65%; }
+
+    /* Stories / Telas */
+    .story {
+      position: absolute;
+      inset: 0;
+      padding: 50px 20px 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      transform: scale(0.95);
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: none;
+    }
+    .story::-webkit-scrollbar { display: none; }
+    .story.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    /* Backgrounds Dinâmicos */
+    .bg-gradient {
+      background: radial-gradient(circle at 50% 0%, rgba(29, 185, 84, 0.2), transparent 60%),
+                  radial-gradient(circle at 100% 100%, rgba(255, 79, 216, 0.15), transparent 50%),
+                  var(--spotify-black);
+    }
+    
+    /* Efeito Glassmorphism comum */
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+    }
+
+    /* --- TELA 1: PLAYER --- */
+    .player-cover {
+      width: 100%;
+      aspect-ratio: 1/1;
+      border-radius: 12px;
+      object-fit: cover;
+      margin-bottom: 30px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+    }
+    .song-title { font-size: 1.6rem; font-weight: 800; margin-bottom: 5px; }
+    .artist-name { color: var(--text-muted); font-size: 1rem; margin-bottom: 25px; }
+    .fake-progress-bar { width: 100%; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; position: relative; margin-bottom: 10px;}
+    .fake-progress-fill { position: absolute; left: 0; top: 0; height: 100%; width: 45%; background: white; border-radius: 2px; }
+    .fake-progress-fill::after { content: ''; position: absolute; right: -5px; top: -3px; width: 10px; height: 10px; background: white; border-radius: 50%; }
+    .time-flex { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 0.75rem; font-weight: 500;}
+    .player-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 30px; font-size: 1.5rem; }
+    .play-circle { font-size: 3.5rem; color: white; transition: transform 0.2s; }
+    .play-circle:active { transform: scale(0.9); }
+
+    /* --- TELA 2: ESTATÍSTICAS --- */
+    .stats-header { display: flex; align-items: center; gap: 15px; margin-bottom: 20px; }
+    .stats-avatar { width: 70px; height: 70px; border-radius: 50%; object-fit: cover; border: 2px solid var(--green); }
+    .stats-title { font-size: 1.3rem; font-weight: 800; }
+    .stats-subtitle { color: var(--text-muted); font-size: 0.85rem; }
+    
+    .counter-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 25px; }
+    .counter-box { text-align: center; padding: 15px 5px; }
+    .c-num { font-size: 1.4rem; font-weight: 800; display: block; margin-bottom: 2px; color: var(--green-light); }
+    .c-label { font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; }
+
+    .msg-box { padding: 20px; margin-bottom: 25px; position: relative; }
+    .msg-title { font-size: 0.9rem; font-weight: 700; color: var(--pink); margin-bottom: 10px; text-transform: uppercase; }
+    .msg-text { font-size: 0.95rem; line-height: 1.5; color: #ddd; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; transition: all 0.3s; }
+    .msg-text.expanded { -webkit-line-clamp: unset; }
+    .btn-expand { background: none; border: none; color: var(--text-muted); font-family: inherit; font-size: 0.85rem; font-weight: 600; margin-top: 10px; cursor: pointer; text-decoration: underline; }
+
+    .badges-title { font-size: 1rem; font-weight: 700; margin-bottom: 15px; }
+    .badges-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .badge-icon { background: rgba(255,255,255,0.08); aspect-ratio: 1/1; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 1.5rem; border: 1px solid rgba(255,255,255,0.05); }
+
+    /* --- TELA 3: TIMELINE / JORNADA --- */
+    .timeline-title { font-size: 1.8rem; font-weight: 800; margin-bottom: 5px; text-align: center; }
+    .timeline-subtitle { text-align: center; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 30px; }
+    .timeline-container { position: relative; padding-left: 20px; padding-bottom: 50px; }
+    .timeline-container::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: linear-gradient(to bottom, var(--green), var(--pink)); }
+    .timeline-card { margin-bottom: 30px; position: relative; }
+    .timeline-card::before { content: ''; position: absolute; left: -25px; top: 15px; width: 12px; height: 12px; border-radius: 50%; background: var(--pink); border: 2px solid var(--bg-dark); }
+    .tc-date { font-size: 0.8rem; color: var(--pink); font-weight: 700; margin-bottom: 8px; display: block; }
+    .tc-img { width: 100%; border-radius: 15px; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.1); }
+    .tc-caption { font-size: 0.9rem; line-height: 1.4; }
+
+    /* --- TELA 4: MAPA ESTELAR --- */
+    .star-map-wrapper { text-align: center; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: center; }
+    .star-map-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 30px; }
+    .star-circle { width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, #0a1128, #010308); border: 2px solid rgba(255,255,255,0.1); position: relative; margin-bottom: 30px; box-shadow: 0 0 40px rgba(57, 255, 136, 0.15); overflow: hidden; }
+    /* Estrelas falsas no background */
+    .star-circle::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(white 1px, transparent 1px); background-size: 20px 20px; opacity: 0.3; }
+    /* Constelação SVG */
+    .constellation { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
+    .map-quote { font-size: 1rem; font-weight: 600; font-style: italic; margin-bottom: 15px; }
+    .map-coords { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
+
+    /* --- TELA 5: ROLETA --- */
+    .roulette-wrapper { text-align: center; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: center; }
+    .roulette-title { font-size: 1.6rem; font-weight: 800; margin-bottom: 40px; }
+    .wheel-container { position: relative; width: 280px; height: 280px; margin-bottom: 40px; }
+    .wheel-pointer { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent; border-top: 25px solid white; z-index: 10; filter: drop-shadow(0 0 5px rgba(0,0,0,0.5)); }
+    .wheel { width: 100%; height: 100%; border-radius: 50%; border: 4px solid var(--spotify-gray); position: relative; overflow: hidden; transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99); transform: rotate(0deg); box-shadow: 0 0 30px rgba(255, 79, 216, 0.3); }
+    /* O gradiente cônico cria as 6 fatias. Cores alternadas. */
+    .wheel-bg { position: absolute; inset: 0; background: conic-gradient( #ff4fd8 0deg 60deg, #1DB954 60deg 120deg, #ff4fd8 120deg 180deg, #1DB954 180deg 240deg, #ff4fd8 240deg 300deg, #1DB954 300deg 360deg ); }
+    .wheel-text { position: absolute; width: 100%; height: 100%; top: 0; left: 0; }
+    .slice { position: absolute; left: 50%; top: 50%; width: 50%; height: 20px; transform-origin: 0 50%; font-size: 0.85rem; font-weight: 800; color: white; text-transform: uppercase; text-shadow: 1px 1px 3px rgba(0,0,0,0.8); display: flex; align-items: center; padding-left: 25px; }
+    /* Rotacionando os textos para o meio de cada fatia (fatias de 60 graus, meio é 30) */
+    .s1 { transform: translateY(-50%) rotate(30deg); }
+    .s2 { transform: translateY(-50%) rotate(90deg); }
+    .s3 { transform: translateY(-50%) rotate(150deg); }
+    .s4 { transform: translateY(-50%) rotate(210deg); }
+    .s5 { transform: translateY(-50%) rotate(270deg); }
+    .s6 { transform: translateY(-50%) rotate(330deg); }
+    
+    .spin-btn { background: white; color: black; border: none; padding: 15px 40px; font-size: 1.1rem; font-weight: 800; border-radius: 50px; cursor: pointer; text-transform: uppercase; z-index: 20; }
+    .spin-btn:active { transform: scale(0.95); }
+    .result-display { margin-top: 20px; font-size: 1.2rem; font-weight: 700; color: var(--green-light); min-height: 30px; }
+
+    /* --- TELA 6: RESUMO FINAL --- */
+    .summary-wrapper { text-align: center; height: 100%; display: flex; flex-direction: column; justify-content: center; }
+    .sum-top { font-size: 0.8rem; letter-spacing: 2px; color: var(--text-muted); margin-bottom: 20px; }
+    .sum-card { padding: 30px 20px; display: flex; flex-direction: column; align-items: center; margin-bottom: 30px; }
+    .sum-avatar { width: 100px; height: 100px; border-radius: 50%; margin-bottom: 15px; border: 3px solid white; object-fit: cover; }
+    .sum-title { font-size: 2rem; font-weight: 800; margin-bottom: 5px; }
+    .sum-names { font-size: 1.1rem; color: var(--pink); font-weight: 600; margin-bottom: 20px; }
+    .sum-text { font-size: 0.95rem; line-height: 1.5; color: #ccc; margin-bottom: 25px; padding: 0 10px; }
+    .sum-date-box { background: rgba(0,0,0,0.3); border-radius: 12px; padding: 10px 20px; border: 1px solid rgba(255,255,255,0.1); }
+    .sdb-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 3px; }
+    .sdb-date { font-size: 1.1rem; font-weight: 700; color: var(--green-light); }
+    
+    .btn-share { width: 100%; padding: 16px; border-radius: 50px; font-size: 1rem; font-weight: 700; text-transform: uppercase; border: none; cursor: pointer; margin-bottom: 15px; }
+    .btn-primary { background: var(--green); color: black; }
+    .btn-secondary { background: transparent; color: white; border: 1px solid rgba(255,255,255,0.3); }
+
+    /* Utility */
+    .z-index-high { z-index: 200; position: relative; }
+    .instruction-tap { position: absolute; bottom: 20px; width: 100%; text-align: center; font-size: 0.75rem; color: rgba(255,255,255,0.4); pointer-events: none; }
+  </style>
+</head>
+<body>
+
+  <!-- TELA INICIAL PARA ATIVAR O ÁUDIO -->
+  <div id="welcome-screen">
+    <h1 style="font-weight: 800; margin-bottom: 30px; font-size: 2rem; text-align: center;">Pronta para a surpresa?</h1>
+    <button class="play-btn" id="start-btn"><i class="fa-solid fa-play"></i> Abrir Retrospectiva</button>
+  </div>
+
+  <!-- Áudio oculto (Coloque o link direto para um MP3 real aqui no src) -->
+  <audio id="bg-music" loop>
+    <!-- Placeholder audio: uma música romântica instrumental livre de direitos -->
+    <source src="https://cdn.pixabay.com/audio/2022/03/15/audio_24a1b02660.mp3" type="audio/mpeg">
+  </audio>
+
+  <div class="app-container">
+    
+    <!-- Barras de Progresso no Topo -->
+    <div class="stories-progress" id="progress-container">
+      <!-- Injetado via JS -->
+    </div>
+
+    <!-- Áreas de Toque invisíveis -->
+    <div class="tap-zone tap-left" id="tap-left"></div>
+    <div class="tap-zone tap-right" id="tap-right"></div>
+
+    <!-- ==================== TELA 1: PLAYER ==================== -->
+    <div class="story bg-gradient active" id="story-0">
+      <img src="" alt="Capa" class="player-cover config-img-cover">
+      <h1 class="song-title config-song-title">Nossa Música</h1>
+      <p class="artist-name config-song-artist">Artista</p>
+      
+      <div class="fake-progress-bar">
+        <div class="fake-progress-fill"></div>
+      </div>
+      <div class="time-flex">
+        <span>1:12</span>
+        <span>-2:45</span>
+      </div>
+
+      <div class="player-controls">
+        <i class="fa-solid fa-shuffle" style="color: var(--green);"></i>
+        <i class="fa-solid fa-backward-step"></i>
+        <i class="fa-solid fa-circle-play play-circle"></i>
+        <i class="fa-solid fa-forward-step"></i>
+        <i class="fa-solid fa-repeat"></i>
+      </div>
+      <div class="instruction-tap">Toque na direita para avançar 👉</div>
+    </div>
+
+    <!-- ==================== TELA 2: ESTATÍSTICAS ==================== -->
+    <div class="story bg-gradient" id="story-1">
+      <div class="stats-header">
+        <img src="" alt="Avatar" class="stats-avatar config-img-avatar">
+        <div>
+          <h2 class="stats-title config-names">Ele & Ela</h2>
+          <p class="stats-subtitle config-together-since">Juntos desde 2021</p>
+        </div>
+      </div>
+
+      <div class="counter-grid glass z-index-high">
+        <div class="counter-box"><span class="c-num" id="c-years">0</span><span class="c-label">Anos</span></div>
+        <div class="counter-box"><span class="c-num" id="c-months">0</span><span class="c-label">Meses</span></div>
+        <div class="counter-box"><span class="c-num" id="c-days">0</span><span class="c-label">Dias</span></div>
+        <div class="counter-box"><span class="c-num" id="c-hours">0</span><span class="c-label">Horas</span></div>
+        <div class="counter-box"><span class="c-num" id="c-minutes">0</span><span class="c-label">Min</span></div>
+        <div class="counter-box"><span class="c-num" id="c-seconds">0</span><span class="c-label">Segs</span></div>
+      </div>
+
+      <div class="msg-box glass z-index-high">
+        <div class="msg-title">Mensagem Especial</div>
+        <div class="msg-text config-special-msg" id="msg-content">
+          Você é a melhor parte dos meus dias. Desde que você chegou, tudo ficou mais colorido e com sentido. Quero passar todos os meus amanhãs ao seu lado. Te amo mais que tudo!
+        </div>
+        <button class="btn-expand" id="btn-read-more">Mostrar mais</button>
+      </div>
+
+      <h3 class="badges-title">Conquistas Desbloqueadas</h3>
+      <div class="badges-grid z-index-high">
+        <div class="badge-icon"><i class="fa-solid fa-heart" style="color: #ff4fd8;"></i></div>
+        <div class="badge-icon"><i class="fa-solid fa-crown" style="color: #ffd700;"></i></div>
+        <div class="badge-icon"><i class="fa-solid fa-plane" style="color: #1DB954;"></i></div>
+        <div class="badge-icon"><i class="fa-solid fa-camera-retro" style="color: #fff;"></i></div>
+      </div>
+    </div>
+
+    <!-- ==================== TELA 3: INTRO TIMELINE ==================== -->
+    <div class="story" id="story-2" style="background: linear-gradient(180deg, var(--green) 0%, var(--spotify-black) 100%); display: flex; flex-direction: column; justify-content: center; text-align: center;">
+      <h1 class="config-names" style="font-size: 2.5rem; font-weight: 800; margin-bottom: 20px; text-shadow: 2px 2px 10px rgba(0,0,0,0.5);">Ele & Ela</h1>
+      <p style="font-size: 1.2rem; font-weight: 500; padding: 0 20px;">Os momentos que marcaram a nossa história e nos trouxeram até aqui.</p>
+    </div>
+
+    <!-- ==================== TELA 4: TIMELINE (ROLÁVEL) ==================== -->
+    <div class="story bg-gradient" id="story-3">
+      <h2 class="timeline-title">Nossa Jornada</h2>
+      <p class="timeline-subtitle">Cada momento guardado no coração.</p>
+      
+      <!-- A div z-index-high permite scrolar sem o tap-zone atrapalhar -->
+      <div class="timeline-container z-index-high" id="timeline-container">
+        <!-- Cards injetados via JS -->
+      </div>
+    </div>
+
+    <!-- ==================== TELA 5: MAPA ESTELAR ==================== -->
+    <div class="story bg-gradient" id="story-4">
+      <div class="star-map-wrapper z-index-high">
+        <h2 class="star-map-title config-names">Ele & Ela</h2>
+        
+        <div class="star-circle">
+          <!-- Desenhando uma constelação genérica bonita com SVG -->
+          <svg class="constellation" viewBox="0 0 100 100">
+            <circle cx="30" cy="40" r="1.5" fill="#fff" />
+            <circle cx="50" cy="30" r="2" fill="#fff" box-shadow="0 0 5px white"/>
+            <circle cx="70" cy="50" r="1.5" fill="#fff" />
+            <circle cx="45" cy="65" r="1" fill="#fff" />
+            <circle cx="20" cy="70" r="1.5" fill="#fff" />
+            <circle cx="80" cy="75" r="2" fill="#fff" />
+            <circle cx="60" cy="85" r="1" fill="#fff" />
+            
+            <line x1="30" y1="40" x2="50" y2="30" stroke="rgba(255,255,255,0.4)" stroke-width="0.5" />
+            <line x1="50" y1="30" x2="70" y2="50" stroke="rgba(255,255,255,0.4)" stroke-width="0.5" />
+            <line x1="70" y1="50" x2="80" y2="75" stroke="rgba(255,255,255,0.4)" stroke-width="0.5" />
+            <line x1="50" y1="30" x2="45" y2="65" stroke="rgba(255,255,255,0.4)" stroke-width="0.5" />
+            <line x1="45" y1="65" x2="20" y2="70" stroke="rgba(255,255,255,0.4)" stroke-width="0.5" />
+            <line x1="45" y1="65" x2="60" y2="85" stroke="rgba(255,255,255,0.4)" stroke-width="0.5" />
+            <line x1="80" y1="75" x2="60" y2="85" stroke="rgba(255,255,255,0.4)" stroke-width="0.5" />
+          </svg>
+        </div>
+
+        <p class="map-quote">"O céu quando nossos mundos colidiram 🤍"</p>
+        <div class="map-coords config-location">SÃO PAULO, BRASIL<br>23.5505° S, 46.6333° W</div>
+      </div>
+    </div>
+
+    <!-- ==================== TELA 6: ROLETA ==================== -->
+    <div class="story bg-gradient" id="story-5">
+      <div class="roulette-wrapper z-index-high">
+        <h2 class="roulette-title">Para onde vamos sair hoje?</h2>
+        
+        <div class="wheel-container">
+          <div class="wheel-pointer"></div>
+          <div class="wheel" id="wheel">
+            <div class="wheel-bg"></div>
+            <div class="wheel-text">
+              <div class="slice s1">Cinema</div>
+              <div class="slice s2">Jantar</div>
+              <div class="slice s3">Parque</div>
+              <div class="slice s4">Surpresa</div>
+              <div class="slice s5">Netflix</div>
+              <div class="slice s6">Motel</div>
+            </div>
+          </div>
+        </div>
+
+        <button class="spin-btn" id="btn-spin">Girar Roleta</button>
+        <div class="result-display" id="roulette-result"></div>
+      </div>
+    </div>
+
+    <!-- ==================== TELA 7: RESUMO ==================== -->
+    <div class="story bg-gradient" id="story-6">
+      <div class="summary-wrapper z-index-high">
+        <div class="sum-top">WRAPPED DO CASAL</div>
+        
+        <div class="sum-card glass">
+          <img src="" alt="Avatar" class="sum-avatar config-img-avatar">
+          <h2 class="sum-title">Nossa Conexão</h2>
+          <p class="sum-names config-names">Ele & Ela</p>
+          <p class="sum-text">O nosso amor começou num dia lindo e a cada segundo só cresce e se fortalece. Que venham muitas outras retrospectivas!</p>
+          
+          <div class="sum-date-box">
+            <div class="sdb-label">Data Especial</div>
+            <div class="sdb-date config-special-date">12 de Junho</div>
+          </div>
+        </div>
+
+        <button class="btn-share btn-primary" onclick="alert('Tire um print para postar nos stories!')">Postar nos Stories</button>
+        <button class="btn-share btn-secondary" onclick="alert('Link copiado! (Simulação)')">Copiar link do presente</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Import do Confetti para a Roleta -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <script>
+    /* =========================================================
+       1. CONFIGURAÇÕES DO CASAL - EDITE AQUI!
+       ========================================================= */
+    const CONFIG = {
+      // Nomes de vocês
+      nomes: "Edu e Ana",
+      // Data de início do namoro (Ano-Mês-DiaTHora:Minuto:Segundo)
+      dataInicio: new Date('2021-02-12T20:00:00'),
+      // Data formatada para mostrar na tela final
+      dataEspecialText: "12 de Fevereiro de 2021",
+      // Mensagem especial que aparece na tela 2
+      mensagemEspecial: "Você é o amor da minha vida e a pessoa que me faz querer ser melhor a cada novo dia. Obrigado por dividir a vida comigo. Te amo incondicionalmente! 💖",
+      // Música da Tela 1
+      musicaTitulo: "Flor e o Beija-Flor",
+      musicaArtista: "Henrique e Juliano",
+      // Local do Mapa Estelar
+      localizacaoMap: "PIRES DO RIO, GO, BRASIL<br>17.3492° S, 48.2533° W",
+      
+      // URLs das Imagens (Pode usar links do Google Drive, Imgur, ou Instagram)
+      // Substitua os links do unsplash pelas fotos de vocês!
+      imgCapa: "https://images.unsplash.com/photo-1518199266791-5375a83190b7?ixlib=rb-4.0.3&auto=format&fit=crop&w=600&q=80", 
+      imgAvatar: "https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?ixlib=rb-4.0.3&auto=format&fit=crop&w=300&q=80",
+      
+      // Momentos da Timeline (Adicione quantos quiser)
+      timeline: [
+        { data: "Fevereiro 2021", legenda: "Nosso primeiro beijo ❤️", img: "https://images.unsplash.com/photo-1533227260879-1f39f8ea7941?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" },
+        { data: "Julho 2022", legenda: "Nossa primeira viagem juntos ✈️", img: "https://images.unsplash.com/photo-1476900543704-4312b78632f8?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" },
+        { data: "Dezembro 2023", legenda: "Ano novo, sempre ao seu lado ✨", img: "https://images.unsplash.com/photo-1467810563316-b5476525c0f9?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" },
+        { data: "Hoje", legenda: "Construindo nossa história...", img: "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&q=80" }
+      ]
+    };
+
+    /* =========================================================
+       2. INJEÇÃO DE DADOS NA TELA
+       ========================================================= */
+    document.querySelectorAll('.config-names').forEach(el => el.innerHTML = CONFIG.nomes);
+    document.querySelectorAll('.config-special-msg').forEach(el => el.innerHTML = CONFIG.mensagemEspecial);
+    document.querySelectorAll('.config-special-date').forEach(el => el.innerHTML = CONFIG.dataEspecialText);
+    document.querySelectorAll('.config-song-title').forEach(el => el.innerHTML = CONFIG.musicaTitulo);
+    document.querySelectorAll('.config-song-artist').forEach(el => el.innerHTML = CONFIG.musicaArtista);
+    document.querySelectorAll('.config-location').forEach(el => el.innerHTML = CONFIG.localizacaoMap);
+    
+    document.querySelectorAll('.config-img-cover').forEach(el => el.src = CONFIG.imgCapa);
+    document.querySelectorAll('.config-img-avatar').forEach(el => el.src = CONFIG.imgAvatar);
+    document.querySelectorAll('.config-together-since').forEach(el => el.innerHTML = `Juntos desde ${CONFIG.dataInicio.getFullYear()}`);
+
+    // Gerar Timeline dinamicamente
+    const timelineContainer = document.getElementById('timeline-container');
+    CONFIG.timeline.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'timeline-card glass';
+      card.style.padding = '15px';
+      card.innerHTML = `
+        <span class="tc-date">${item.data}</span>
+        <img src="${item.img}" class="tc-img" alt="Momento">
+        <p class="tc-caption">${item.legenda}</p>
+      `;
+      timelineContainer.appendChild(card);
+    });
+
+    /* =========================================================
+       3. LÓGICA DE STORIES (Navegação)
+       ========================================================= */
+    const stories = document.querySelectorAll('.story');
+    const totalStories = stories.length;
+    let currentStory = 0;
+    
+    // Criar barras de progresso
+    const progressContainer = document.getElementById('progress-container');
+    for(let i=0; i<totalStories; i++) {
+      const bar = document.createElement('div');
+      bar.className = 'progress-bar';
+      bar.innerHTML = '<div class="progress-fill"></div>';
+      progressContainer.appendChild(bar);
+    }
+    const progressBars = document.querySelectorAll('.progress-bar');
+
+    function updateStories() {
+      // Atualizar visibilidade das telas
+      stories.forEach((story, index) => {
+        if(index === currentStory) {
+          story.classList.add('active');
+          // Reset scroll ao entrar na tela
+          story.scrollTop = 0; 
+        } else {
+          story.classList.remove('active');
+        }
+      });
+
+      // Atualizar barras de progresso
+      progressBars.forEach((bar, index) => {
+        if(index < currentStory) {
+          bar.classList.add('completed');
+          bar.querySelector('.progress-fill').style.width = '100%';
+        } else if (index === currentStory) {
+          bar.classList.remove('completed');
+          // Preenchimento fixo por enquanto. Em um app real, avançaria por tempo.
+          bar.querySelector('.progress-fill').style.width = '100%';
+          bar.querySelector('.progress-fill').style.transition = 'width 5s linear'; // Simula tempo
+        } else {
+          bar.classList.remove('completed');
+          bar.querySelector('.progress-fill').style.width = '0%';
+          bar.querySelector('.progress-fill').style.transition = 'none';
+        }
+      });
+    }
+
+    // Controles de Toque
+    document.getElementById('tap-right').addEventListener('click', () => {
+      if(currentStory < totalStories - 1) {
+        currentStory++;
+        updateStories();
+      }
+    });
+
+    document.getElementById('tap-left').addEventListener('click', () => {
+      if(currentStory > 0) {
+        currentStory--;
+        updateStories();
+      }
+    });
+
+    /* =========================================================
+       4. LÓGICA DO BOTÃO INICIAL E ÁUDIO
+       ========================================================= */
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const startBtn = document.getElementById('start-btn');
+    const bgMusic = document.getElementById('bg-music');
+
+    startBtn.addEventListener('click', () => {
+      // Iniciar música
+      bgMusic.play().catch(e => console.log("Erro ao tocar áudio:", e));
+      // Esconder overlay
+      welcomeScreen.style.opacity = '0';
+      setTimeout(() => {
+        welcomeScreen.style.display = 'none';
+        // Inicia visualização dos stories
+        updateStories();
+      }, 500);
+    });
+
+    /* =========================================================
+       5. LÓGICA DO CONTADOR DE TEMPO
+       ========================================================= */
+    function updateCounter() {
+      const now = new Date();
+      let diff = now - CONFIG.dataInicio;
+
+      if(diff < 0) return; // Caso data no futuro
+
+      const years = Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
+      const months = Math.floor((diff % (1000 * 60 * 60 * 24 * 365.25)) / (1000 * 60 * 60 * 24 * 30.44));
+      const days = Math.floor((diff % (1000 * 60 * 60 * 24 * 30.44)) / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      document.getElementById('c-years').innerText = years;
+      document.getElementById('c-months').innerText = months;
+      document.getElementById('c-days').innerText = days;
+      document.getElementById('c-hours').innerText = hours;
+      document.getElementById('c-minutes').innerText = minutes;
+      document.getElementById('c-seconds').innerText = seconds;
+    }
+    setInterval(updateCounter, 1000);
+    updateCounter();
+
+    // Lógica do botão "Mostrar mais" da mensagem
+    const btnReadMore = document.getElementById('btn-read-more');
+    const msgContent = document.getElementById('msg-content');
+    btnReadMore.addEventListener('click', () => {
+      msgContent.classList.toggle('expanded');
+      btnReadMore.innerText = msgContent.classList.contains('expanded') ? 'Mostrar menos' : 'Mostrar mais';
+    });
+
+    /* =========================================================
+       6. LÓGICA DA ROLETA COM CONFETE
+       ========================================================= */
+    const wheel = document.getElementById('wheel');
+    const btnSpin = document.getElementById('btn-spin');
+    const resultDisplay = document.getElementById('roulette-result');
+    
+    // Opções na ordem exata desenhada no CSS (sentido horário)
+    const options = ["Cinema", "Jantar", "Parque", "Surpresa", "Netflix", "Motel"];
+    let isSpinning = false;
+    let currentRotation = 0;
+
+    // Som de giro (Tick tick tick) - Som de roleta simulado com Web Audio API
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTick() {
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 0.1);
+      gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    btnSpin.addEventListener('click', () => {
+      if(isSpinning) return;
+      isSpinning = true;
+      resultDisplay.innerText = "Girando...";
+      
+      // Lógica matemática da roleta
+      const sliceAngle = 360 / options.length;
+      const randomSlice = Math.floor(Math.random() * options.length);
+      const extraSpins = 5; // Dá 5 voltas completas
+      
+      // Calcula o ângulo alvo. Como o CSS desenha a primeira fatia (0 a 60), 
+      // o centro dela é 30 graus. A seta aponta para o TOP (0 graus).
+      // A matemática abaixa calcula qual grau a roleta deve parar.
+      const targetAngle = (extraSpins * 360) + (360 - (randomSlice * sliceAngle + (sliceAngle/2)));
+      
+      currentRotation += targetAngle;
+      wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+      // Simular som de tick durante a rotação
+      let tickInterval = setInterval(playTick, 150);
+      setTimeout(() => clearInterval(tickInterval), 3000);
+
+      // Aguarda a animação CSS terminar (4s)
+      setTimeout(() => {
+        isSpinning = false;
+        resultDisplay.innerText = `Resultado: ${options[randomSlice]} 🎉`;
+        
+        // Ativar Confete!
+        confetti({
+          particleCount: 150,
+          spread: 80,
+          origin: { y: 0.6 },
+          colors: ['#1DB954', '#ff4fd8', '#ffffff']
+        });
+
+      }, 4000);
+    });
+
+  </script>
+</body>
+</html>
